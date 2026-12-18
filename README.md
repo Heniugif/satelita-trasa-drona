@@ -1,31 +1,44 @@
-# Trasa drona odwzorowująca przelot satelity
+# Drone route that follows a satellite pass
 
-Narzędzia wyznaczają, kiedy i którędy satelita przeleci nad wybranym miejscem, a potem przeliczają ten przelot na trasę drona. Z punktu widzenia anteny naziemnej dron porusza się wtedy po niebie tak samo jak satelita.
+These tools work out when and where a satellite will pass over a chosen location, then turn that pass into a drone route. Seen from the ground antenna, the drone moves across the sky the same way the satellite does.
 
-Projekt powstał jako część pracy inżynierskiej na Politechnice Poznańskiej, dotyczącej odporności łącza satelitarnego na zakłócenia. Pracę przygotowały dwie osoby, a oba programy i arkusz z tego repozytorium to moja samodzielna część.
+The project was part of an engineering thesis at Poznan University of Technology on how resilient a satellite link is to interference. Two people worked on the thesis; both programs and the spreadsheet in this repository are my own part.
 
-![Trasa drona widziana z góry](przyklad/trasa.png)
+![Drone route seen from above](przyklad/trasa.png)
 
-## Jak to działa
+## How it works
 
-1. `obliczanie_trajektorii.py` czyta plik TLE (parametry orbity) i liczy godziny, azymut i elewację satelity dla podanego miejsca i dnia.
-2. `trasa_drona.xlsx` zamienia te kąty na punkty trasy: współrzędne, wysokość i prędkość drona.
-3. `ustawienie_anten.py` to narzędzie pomocnicze. Z pozycji odbiornika i nadajnika liczy azymut i elewację, na które trzeba skierować antenę odbiorczą.
+1. `obliczanie_trajektorii.py` reads a TLE file (orbital parameters) and calculates the satellite's times, azimuth and elevation for a given place and day.
+2. `trasa_drona.xlsx` converts those angles into route points: drone coordinates, altitude and speed.
+3. `ustawienie_anten.py` is a helper tool. From the receiver and transmitter positions, it calculates the azimuth and elevation at which to point the receiving antenna.
 
-Program działa z dowolnym satelitą, dla którego masz plik TLE. W repozytorium jest przykład dla SONATE-2 i stacji naziemnej w Kąkolewie.
+The program works with any satellite you have a TLE file for. The example in this repository uses SONATE-2 and a ground station in Kąkolewo, Poland.
 
-**Technologie:** Python, Skyfield (model orbitalny SGP4), Excel, pytest
+The program messages and the spreadsheet are in Polish.
 
-## Uruchomienie
+**Built with:** Python, Skyfield (SGP4 orbital model), Excel, pytest
 
-Potrzebny jest Python 3.12 lub nowszy.
+## Usage
+
+You need Python 3.12 or newer.
 
 ```
 pip install -r requirements.txt
 python obliczanie_trajektorii.py --tle tle/sonate-2.txt --data 2026-01-07 --lat 52.236966 --lon 16.245605 --alt 92 --przelot 4 --csv przelot.csv
 ```
 
-Fragment wyniku:
+| Option | Meaning |
+| --- | --- |
+| `--tle` | satellite TLE file |
+| `--data` | observation day, YYYY-MM-DD |
+| `--lat`, `--lon`, `--alt` | antenna position: degrees, degrees, metres |
+| `--min-elewacja` | minimum elevation in degrees, 10 by default |
+| `--krok` | time between points in seconds, 60 by default |
+| `--strefa` | time zone, `Europe/Warsaw` by default |
+| `--csv` | save one pass to a CSV file |
+| `--przelot` | number of the pass to save, 1 by default |
+
+Part of the output (columns: time, azimuth, elevation, distance; "górowanie" marks the highest point):
 
 ```
 Przelot 4: 16:08:27 - 16:13:56, maks. elewacja 25.4°
@@ -37,19 +50,19 @@ GODZINA   |   AZYMUT | ELEWACJA |  DYSTANS |
 16:11:12  |  293.84° |   25.44° |   893 km | górowanie
 ```
 
-Następnie otwórz `przelot.csv`, skopiuj godziny, azymuty i elewacje do żółtych pól w `trasa_drona.xlsx` i ustaw parametry: współrzędne i wysokość anteny, odległość drona od anteny w linii prostej oraz minimalną prędkość drona. Odległość drona od anteny dobierasz samodzielnie. Ogranicza ona wysokość lotu: dron nigdy nie wzniesie się wyżej niż ta odległość plus wysokość anteny, nawet gdy satelita przelatuje prawie nad głową.
+Next, open `przelot.csv` and copy the times, azimuths and elevations into the yellow cells in `trasa_drona.xlsx`. Then set the antenna coordinates and height, the straight-line distance between the drone and the antenna, and the drone's minimum speed.
 
-Arkusz oznaczy odcinki, na których wymagana prędkość jest niższa od minimalnej prędkości drona.
+You choose the distance yourself. It limits the flight altitude: the drone never climbs higher than that distance plus the antenna height, even when the satellite passes almost directly overhead.
 
-Wszystkie opcje pokazuje `python obliczanie_trajektorii.py --help`.
+The spreadsheet marks the segments where the required speed is below the drone's minimum.
 
-## Dokładność
+## Accuracy
 
-- Plik TLE szybko się starzeje. Program ostrzega, gdy od dnia obserwacji dzieli go ponad 7 dni.
-- Między punktami dron leci po prostej, więc odchyla się od kierunku na satelitę. Dla przelotu o elewacji 63° to maksymalnie 3,9° przy punktach co 60 s i 0,5° przy punktach co 20 s. Odstęp ustawia opcja `--krok`.
-- Arkusz zakłada płaski teren: wysokość drona liczy od ziemi przy antenie.
+- TLE data goes out of date quickly. The program warns you when it is more than 7 days away from the observation day.
+- The drone flies in a straight line between points, so it drifts from the satellite's direction. For a pass with a maximum elevation of 63°, the error reaches 3.9° with points every 60 s and 0.5° with points every 20 s. Use `--krok` to change the interval.
+- The spreadsheet assumes flat terrain: drone altitude is measured from the ground at the antenna.
 
-## Testy
+## Tests
 
 ```
 pip install pytest
